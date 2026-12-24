@@ -1,6 +1,6 @@
 # Create and invite the Discord bot
 
-You need a Discord account, permission to manage the test server, and a local checkout prepared using the [Windows](install-windows.md) or [Linux](install-linux.md) guide. You can install the bot in Discord before compiling Whisper.
+You need a Discord account, permission to manage the test server, and a local checkout from the [Windows](install-windows.md) or [Linux](install-linux.md) guide. You can invite the bot before installing Whisper.
 
 ## 1. Create an application
 
@@ -26,7 +26,7 @@ This project uses the Discord Gateway with prefix commands. The local dashboard 
 
 ## 3. Verify in a test voice channel
 
-1. Install the Whisper executables and models for [Windows](install-windows.md#2-install-whisper-for-cpu) or [Linux](install-linux.md#2-build-whisper-for-cpu). Leave `VOICE_MODERATION=observe`, then run `npm.cmd start` in Windows PowerShell or `npm start` on Linux.
+1. Install the Whisper executables and models for [Windows](install-windows.md#2-install-whisper-for-cpu) or [Linux](install-linux.md#2-install-whisper-for-cpu). Leave `VOICE_MODERATION=observe`, then run `npm.cmd start` in Windows PowerShell or `npm start` on Linux.
 2. Open [the dashboard](http://127.0.0.1:3847) and confirm the status reads **Online**.
 3. Join the test voice channel in Discord. Select the matching server and channel in the dashboard and click **Join and listen**.
 4. Speak a short sentence and wait for its transcript in **Live feed**. In **Rules**, add a temporary phrase that appeared in the transcript. Say it again and select **Matches** in **Live feed** to confirm the rule. Observation mode shows matches in the feed, while **History** records disconnect attempts made in disconnect mode.

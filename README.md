@@ -1,25 +1,21 @@
 # Discord Mod Bot — Self-hosted voice moderation with Whisper
 
-A self-hosted Discord voice moderation bot with live speech-to-text and keyword detection. It transcribes Discord voice chat in English and Spanish using whisper.cpp on Windows or Linux. Run it on CPU or enable Vulkan GPU acceleration. Review rule matches in the browser dashboard or enable automatic voice disconnects.
+A self-hosted Discord bot that transcribes live voice chat in English and Spanish and flags words you choose. It runs locally on Windows or Linux with whisper.cpp, using CPU or optional Vulkan GPU acceleration.
 
 [![Windows and Linux tests](https://github.com/Burri61/Discord-Bot-AI-Call/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Burri61/Discord-Bot-AI-Call/actions/workflows/test.yml)
 
-![Discord voice moderation dashboard showing the empty Rules view and voice channel controls](docs/images/dashboard.png)
-
 ## Install the Discord bot
 
-- **[Install on Windows](docs/install-windows.md)** covers PowerShell, Visual Studio Build Tools, and the optional Vulkan SDK and system voice.
-- **[Install on Linux](docs/install-linux.md)** covers Bash, Ubuntu build packages, and the optional Vulkan driver and tools.
-- **[Create and invite your Discord bot](docs/discord-setup.md)** walks through creating an application, inviting it with the required permissions, and testing your first voice rule.
-- **[Download Whisper models and configure Vulkan](docs/whisper.md)** compares weights and shows how to verify the active backend.
+| Platform | Setup guide | Start the bot |
+| --- | --- | --- |
+| <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/windows11/windows11-original.svg" width="20" height="20" alt=""> **Windows x64** | [PowerShell setup](docs/install-windows.md) | `npm.cmd start` or `Start-Dashboard.vbs` |
+| <img src="https://cdn.simpleicons.org/linux/FCC624" width="20" height="20" alt=""> **Linux x64** | [Ubuntu setup in Bash](docs/install-linux.md) | `npm start` or `bash launch-linux.sh` |
 
-| What you want to run | Requirements |
-| --- | --- |
-| Explore the dashboard | Git to clone the project, Node.js 22.12+, npm, and a browser. After installing dependencies, run `npm run panel` and open [127.0.0.1:3847](http://127.0.0.1:3847). |
-| Connect to Discord | A Discord application and token, an internet connection, and permission to install the bot in a server. |
-| Transcribe voice on CPU | The whisper.cpp CLI and server for your operating system, plus compatible GGML model files. The two Small weights use about 932 MiB of download space combined. |
-| Transcribe voice on GPU | A working Vulkan driver and a Vulkan-enabled whisper.cpp build. Both language workers use memory. Actual VRAM use depends on the model and build. |
-| Play text to speech | **Speak** permission and either Piper with Python and its voice weights or a Spanish (Spain) Windows system voice. |
+**Requirements** · <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/git/git-original.svg" width="16" height="16" alt=""> [Git](https://git-scm.com/downloads), <img src="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.17.0/icons/nodejs/nodejs-original.svg" width="16" height="16" alt=""> [Node.js](https://nodejs.org/en/download) 22.12+ with npm, and a browser. To listen in voice, [create and invite your own Discord bot](docs/discord-setup.md) and follow your platform's Whisper download steps.
+
+The basic setup uses prebuilt Whisper binaries on CPU. [Vulkan setup and other Whisper models](docs/whisper.md) are optional.
+
+![Discord voice moderation dashboard showing the empty Rules view and voice channel controls](docs/images/dashboard.png)
 
 ## Voice moderation and keyword detection
 
