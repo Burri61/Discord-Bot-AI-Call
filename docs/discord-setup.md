@@ -1,5 +1,7 @@
 # Create and invite the Discord bot
 
+You need a Discord account, permission to manage the test server, and a local checkout prepared using the [Windows](install-windows.md) or [Linux](install-linux.md) guide. You can install the bot in Discord before compiling Whisper.
+
 ## 1. Create an application
 
 1. Sign in to the [Discord Developer Portal](https://discord.com/developers/applications), select **New Application**, and give it a name.
@@ -14,21 +16,21 @@
 
 | Permission | Purpose |
 | --- | --- |
-| View Channel | See the channels the bot may use. |
-| Connect | Join a voice channel. |
-| Send Messages | Reply to `!join` and `!leave` in Discord. |
-| Speak | Play optional text-to-speech audio. |
-| Move Members | Disconnect members from voice when you enable automatic moderation. |
+| View Channel | Required in the text and voice channels the bot should see. |
+| Connect | Required in each voice channel the bot should join. |
+| Send Messages | Required in text channels where the bot should reply to `!join` and `!leave`. |
+| Speak | Required for optional text-to-speech playback. |
+| Move Members | Required for automatic voice disconnects when enabled. |
 
 This project uses the Discord Gateway with prefix commands. The local dashboard does not need an interaction endpoint or public URL. See [Discord's application setup guide](https://docs.discord.com/developers/quick-start/getting-started).
 
 ## 3. Verify in a test voice channel
 
-1. Complete [Whisper setup](whisper.md), leave `VOICE_MODERATION=observe`, and run `npm start`.
+1. Install the Whisper executables and models for [Windows](install-windows.md#2-install-whisper-for-cpu) or [Linux](install-linux.md#2-build-whisper-for-cpu). Leave `VOICE_MODERATION=observe`, then run `npm.cmd start` in Windows PowerShell or `npm start` on Linux.
 2. Open [the dashboard](http://127.0.0.1:3847) and confirm the status reads **Online**.
 3. Join the test voice channel in Discord. Select the matching server and channel in the dashboard and click **Join and listen**.
-4. Speak a short sentence and wait for its transcript in **Live feed**. In **Rules**, add a temporary test phrase. Say it again and select **Matches** to confirm the rule. Remove the test phrase when finished.
-5. To test disconnects, grant **Move Members** in the test channel, set `VOICE_MODERATION=disconnect`, restart the process, and repeat the test with a willing participant.
+4. Speak a short sentence and wait for its transcript in **Live feed**. In **Rules**, add a temporary phrase that appeared in the transcript. Say it again and select **Matches** in **Live feed** to confirm the rule. Observation mode shows matches in the feed, while **History** records disconnect attempts made in disconnect mode.
+5. To test disconnects, grant **Move Members** in the test channel, set `VOICE_MODERATION=disconnect`, exit and restart the Node.js process, and repeat the test with a willing participant. Remove the temporary phrase when finished.
 
 Members with **Manage Server** can use `!join` to tell the bot to join their voice channel, `!join <channel ID or name>` to target a different channel, and `!leave` to stop listening. The same voice controls are available on the local dashboard.
 

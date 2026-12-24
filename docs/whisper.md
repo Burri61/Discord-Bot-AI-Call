@@ -1,10 +1,10 @@
-# Set up whisper.cpp
+# Whisper models and backends
 
-The bot prefers a Vulkan-enabled `whisper-server` and loads separate Spanish and English model instances. A CPU server is tried next. The CLI is the fallback when the persistent server is unavailable or an inference fails. Inspect the **Resources** log for the backend and startup status of each process.
+Use the [Windows](install-windows.md) or [Linux](install-linux.md) setup guide for commands to install the executables and download the starter models. This guide covers how to check your configuration and upgrade the models.
 
 ## Download models
 
-Create `whisper/models/` in this repository. Download [ggml-small.bin](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-small.bin) for Spanish and [ggml-small.en.bin](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-small.en.bin) for English into that directory. These files are about 466 MiB each. Model names ending in `.en` only support English. [Official model catalog](https://github.com/ggml-org/whisper.cpp/blob/master/models/README.md).
+By default, the bot looks in `whisper/models/` for [ggml-small.bin](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-small.bin), a multilingual model used by the Spanish worker, and [ggml-small.en.bin](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-small.en.bin), used by the English worker. These files are about 466 MiB each. In GGML filenames, `.en` identifies an English-only model. [Official model catalog](https://github.com/ggml-org/whisper.cpp/blob/master/models/README.md).
 
 | Model | When to try it |
 | --- | --- |
@@ -13,45 +13,32 @@ Create `whisper/models/` in this repository. Download [ggml-small.bin](https://h
 | `medium` or `medium-q5_0` | Compare on the phrases and accents your server commonly uses. |
 | `large-v3-turbo` or `large-v3-turbo-q5_0` | Another multilingual option when Small misses too many phrases. Check latency and memory with both workers running. |
 
-Download GGML weights from the [Whisper model files on Hugging Face](https://huggingface.co/ggerganov/whisper.cpp/tree/main). To try another model, point `WHISPER_MODEL_ES` or `WHISPER_MODEL_EN` at its file in `.env`. You can point both settings at the same multilingual file. Each worker loads its own copy into memory. Compare missed phrases and false positives in observation mode before enabling automatic disconnects.
+Download GGML weights from the [Whisper model files on Hugging Face](https://huggingface.co/ggerganov/whisper.cpp/tree/main). To try another model, point `WHISPER_MODEL_ES` or `WHISPER_MODEL_EN` at its file in `.env`. You can point both settings at the same multilingual file, but the two processes still load their own model instances. Use observation mode to compare missed phrases, false positives, and transcription latency before enabling automatic disconnects.
 
-## Build the binaries
+## Configuration
 
-Install Git, CMake, and a C++ compiler. On Windows, use Visual Studio Build Tools with **Desktop development with C++**. On Linux, install your distribution's build tools. Vulkan builds also need a Vulkan-capable graphics driver and development tools. On Windows, install the Vulkan SDK. On Linux, install the Vulkan headers, loader development files, and shader tools such as `glslc` if required by the build. [whisper.cpp Vulkan build guide](https://github.com/ggml-org/whisper.cpp#vulkan-support).
+Set these variables in the bot's `.env`. Relative Whisper paths resolve from the bot checkout. For absolute Windows paths, forward slashes work in `.env`, for example `C:/Tools/whisper/whisper-server.exe`. Restart the Node.js process after editing the file.
 
-Clone whisper.cpp into a **separate directory** from the bot and run these commands from the whisper.cpp checkout. Version 1.9.6 is a starting point for a fresh build. [whisper.cpp v1.9.6](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.9.6).
+| Setting | Purpose |
+| --- | --- |
+| `WHISPER_SERVER_BACKEND` | `cpu` forces CPU, `vulkan` expects the selected server to confirm Vulkan, and `auto` uses the project's default path detection. |
+| `WHISPER_SERVER_BIN` | Optional primary server override. With a custom Vulkan path, also set `WHISPER_SERVER_BACKEND=vulkan`. In a CPU-only setup, omit this override or point it to your CPU server. |
+| `WHISPER_CPU_SERVER_BIN` | Optional separate CPU server path. The bot starts this fallback with `--no-gpu`. |
+| `WHISPER_BIN` | Optional CLI path used when a persistent worker is unavailable or an inference request fails. |
+| `WHISPER_MODEL_ES` / `WHISPER_MODEL_EN` | Explicit GGML files for each language worker. Use a multilingual model for Spanish. |
 
-```sh
-git clone --branch v1.9.6 --depth 1 https://github.com/ggml-org/whisper.cpp.git
-cd whisper.cpp
-cmake -S . -B build-cpu -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=OFF -DWHISPER_BUILD_SERVER=ON
-cmake --build build-cpu --config Release --target whisper-cli whisper-server --parallel
-```
+If you install binaries inside the project, automatic mode checks `whisper/bin/Vulkan/` on Windows and `whisper/bin/vulkan/` on Linux first. It also checks `whisper/bin/Release/` for the CPU build. Windows executables end in `.exe`. Linux binaries need execute permission.
 
-For Vulkan, build a second copy.
+## Verify the backend
 
-```sh
-cmake -S . -B build-vulkan -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON -DWHISPER_BUILD_SERVER=ON
-cmake --build build-vulkan --config Release --target whisper-cli whisper-server --parallel
-```
+Open **Resources → System log** after starting the bot and check these messages.
 
-Executables are normally in `build-*/bin/Release/` on Windows with a Visual Studio generator and `build-*/bin/` on Linux. For Windows builds, keep runtime DLLs alongside the executables. You can also use official artifacts that include the server and CLI. [whisper.cpp releases](https://github.com/ggml-org/whisper.cpp/releases).
+- `Whisper en ready` and `Whisper es ready`. Both language workers have started.
+- `Persistent Whisper active (vulkan)` or `Persistent Whisper active (cpu)`. This shows which backend the bot is actually running.
+- `Falling back to whisper-cli`. The persistent servers failed to start. Check the preceding log messages and the configured model and executable paths.
 
-## Point the bot to your build
+![Resources view showing the English and Spanish Whisper servers ready and the Vulkan backend active](images/whisper-resources.png)
 
-Paths in the table are relative to the bot checkout. You can keep builds in place by setting paths explicitly instead.
+*The Windows dashboard showing Vulkan worker startup with Discord offline. The workers are idle, so the completed job count is zero.*
 
-| Runtime | Windows folder | Linux folder |
-| --- | --- | --- |
-| CPU | `whisper/bin/Release/` | `whisper/bin/Release/` |
-| Vulkan | `whisper/bin/Vulkan/` | `whisper/bin/vulkan/` |
-
-For Vulkan and CPU builds kept outside the project, set the executable paths in `.env`.
-
-- `WHISPER_SERVER_BIN` points to the Vulkan server. Set `WHISPER_SERVER_BACKEND=vulkan` for a custom Vulkan path.
-- `WHISPER_CPU_SERVER_BIN` points to the CPU server. The bot starts this server with `--no-gpu`.
-- `WHISPER_BIN` points to the CLI executable, usually the CPU build.
-
-Windows executables end in `.exe`. Linux binaries need execute permission. To force the CPU backend with a CPU-only install, set `WHISPER_SERVER_BACKEND=cpu` and leave `WHISPER_SERVER_BIN` unset or point it to your CPU server. The bot reads these settings at process startup.
-
-Check the **Resources** log for a line confirming the Vulkan backend or reporting a CPU fallback. On Linux, `vulkaninfo --summary` can verify driver detection. GPU utilization in the dashboard uses Windows counters. On Linux, confirm Vulkan in the log.
+When a Vulkan server fails to initialize, the bot tries the configured CPU server. If no server starts, it falls back to the CLI. After a successful startup, an individual failed inference can also be retried through the CLI. On Linux, `vulkaninfo --summary` can confirm that your driver detects the GPU. Use the backend log to verify what Whisper selected.

@@ -1,50 +1,44 @@
 # Discord Mod Bot
 
-A self-hosted Discord bot that transcribes voice channels locally and flags words or phrases you configure. Its browser dashboard shows live transcripts, accessible Discord text messages, moderation history, and resource usage.
+A self-hosted Discord voice moderation bot for Windows and Linux. It transcribes the voice channels it joins in Spanish and English using local whisper.cpp workers, on CPU or a Vulkan-capable GPU. The dashboard shows live transcripts and rule matches. You can review matches or explicitly enable automatic voice disconnects.
 
 ![Discord Mod Bot dashboard with an empty rules list](docs/images/dashboard.png)
 
-## Get started
+## Installation
 
-1. Install [Node.js](https://nodejs.org/) 22.12 or newer and clone the repository.
+- **[Windows setup](docs/install-windows.md)** covers PowerShell, Visual Studio Build Tools, and the optional Vulkan SDK and system voice.
+- **[Linux setup](docs/install-linux.md)** covers Bash, Ubuntu build packages, and the optional Vulkan driver and tools.
+- **[Discord setup](docs/discord-setup.md)** walks through creating an application, inviting it with the required permissions, and testing your first voice rule.
+- **[Whisper models and configuration](docs/whisper.md)** compares weights and explains how to select a backend and read the startup logs.
 
-   ```sh
-   git clone https://github.com/Burri61/Discord-Bot-AI-Call.git
-   cd Discord-Bot-AI-Call
-   ```
-2. Run `npm ci`.
-3. Copy `.env.example` to `.env` with `Copy-Item .env.example .env` in PowerShell or `cp .env.example .env` in Bash.
-4. [Create a Discord application, set its token, and invite the bot](docs/discord-setup.md).
-5. [Install whisper.cpp and download the speech models](docs/whisper.md).
-6. Run `npm start` and open [the local dashboard](http://127.0.0.1:3847). Select your server and voice channel, then click **Join and listen**.
-
-Run `npm run panel` to explore the dashboard without connecting to Discord. End the process with Ctrl+C or **Exit** in the dashboard. Windows users can also double-click `Start-Dashboard.vbs`. On Linux, run `bash launch-linux.sh` to start the bot and open the dashboard in your browser.
+| What you want to run | Requirements |
+| --- | --- |
+| Explore the dashboard | Git to clone the project, Node.js 22.12+, npm, and a browser. After installing dependencies, run `npm run panel` and open [127.0.0.1:3847](http://127.0.0.1:3847). |
+| Connect to Discord | A Discord application and token, an internet connection, and permission to install the bot in a server. |
+| Transcribe voice on CPU | The whisper.cpp CLI and server for your operating system, plus compatible GGML model files. The two Small weights use about 932 MiB of download space combined. |
+| Transcribe voice on GPU | A working Vulkan driver and a Vulkan-enabled whisper.cpp build. Both language workers use memory. Actual VRAM use depends on the model and build. |
+| Play text to speech | **Speak** permission and either Piper with Python and its voice weights or a Spanish (Spain) Windows system voice. |
 
 ## Moderation
 
 Open **Rules** to add case-insensitive words or phrases. Use **Regex** for JavaScript regular expressions and keep patterns simple. The project ships with an empty rules list.
 
-The sample configuration uses `VOICE_MODERATION=observe`. Matching transcripts are marked in **Live feed** for review. Set `VOICE_MODERATION=disconnect` in `.env` and restart the process to enable automatic voice disconnects. The bot needs **Move Members** in the voice channel. A disconnect removes a member from the call. Text messages shown in the feed are for reference.
+The default `VOICE_MODERATION=observe` marks matching transcripts in **Live feed**. Set `VOICE_MODERATION=disconnect` in `.env` and restart the Node.js process to enable automatic voice disconnects. The bot needs **Move Members** in the voice channel. It disconnects members from the call while leaving their server membership intact. Server text messages appear in the feed for reference. Rules are applied to voice transcripts.
 
 ## How it works
 
-Discord voice is decoded to 16 kHz mono PCM, split into speech segments by pauses and duration, and queued for Spanish and English transcription. Each language normally has a persistent whisper.cpp process. The bot checks the returned text against your rules and groups both transcriptions in one feed entry. It prefers Vulkan when configured and available, then falls back to CPU or the CLI. **Game mode** runs one inference at a time and lowers CPU priority.
+Discord voice is decoded to 16 kHz mono PCM, split into speech segments by pauses and duration, and sent to two local whisper.cpp workers. Each pass uses a fixed language, one Spanish and one English. The dashboard groups the outputs into one feed entry. **Game mode** reduces concurrency from two inferences to one and attempts to lower Whisper's CPU scheduling priority. Vulkan and CPU fallback behavior is documented in the [Whisper guide](docs/whisper.md#verify-the-backend).
 
 | Feature | Windows | Linux |
 | --- | --- | --- |
-| Dashboard and Discord bot | Available | Available |
 | Whisper transcription | Vulkan or CPU | Vulkan or CPU |
 | Spanish text to speech | Piper or Windows system voice | Piper |
-| GPU utilization in the dashboard | Windows performance counters | Displays N/A |
-
-### Optional text to speech
-
-With Python 3.12 and pip installed, run `npm run setup:tts` to install Piper and the included voice presets into a local Python environment. On Linux, install your distribution's `python3-venv` package if venv creation fails. Set `PIPER_PYTHON` to a Python executable if your preferred installation is outside the default launcher. The bot generates speech locally and sends the resulting audio to the selected Discord channel. It needs **Speak** permission there. Review each voice's model card before reuse or redistribution. [Piper voice catalog](https://huggingface.co/rhasspy/piper-voices/tree/main), [Piper licensing notes](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md).
+| GPU utilization in the dashboard | Windows performance counters when available | Check the Whisper backend in the log |
 
 ### Local data
 
-Tell channel members the bot transcribes voice before enabling it. The dashboard listens on `127.0.0.1` for local operation. It displays message contents from Discord channels the bot can access. The feed and system log are held in memory. Temporary audio goes in `tmp_audio/` while it is processed. Rules and the latest 1,000 moderation records are stored in `data/`. Records may include names, account IDs, and transcripts. Use **Clear history** to delete saved records.
+Tell channel members the bot transcribes voice before enabling it. The dashboard binds to `127.0.0.1` and has no dashboard login. Keep it local. It displays permitted server text messages and holds the feed and system log in memory. Temporary audio is written to `tmp_audio/` during processing. Rules and up to 1,000 disconnect-mode records are saved under `data/` by default. Records may include names, account IDs, and transcripts. Use **History → Clear history** to clear saved records.
 
 ### Development
 
-Run `npm test` to check rule matching, voice segmentation, the dashboard API, and Whisper HTTP integration. The test suite uses local fixtures and runs without a Discord token, Whisper weights, or a GPU. GitHub Actions covers Node.js 22 and 24 on Windows and Ubuntu.
+Run `npm test` to check rule matching, voice segmentation, the dashboard API, and the Whisper HTTP client. GitHub Actions runs these tests on Windows and Ubuntu with Node.js 22 and 24. A live Discord call and GPU inference require a separate check on the target machine.
