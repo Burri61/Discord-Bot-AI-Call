@@ -251,7 +251,7 @@ test('shows English and Spanish transcripts together in one voice chat item', as
     assert.equal(moderationCalls, 0);
   } finally {
     bot.whisperQueue.length = 0;
-    if (fs.existsSync(filename)) fs.unlinkSync(filename);
+    fs.rmSync(filename, { force: true });
   }
 });
 
@@ -288,7 +288,7 @@ test('moderates once when both language transcripts match a trigger', async () =
     assert.equal(moderationCalls, 1);
   } finally {
     bot.whisperQueue.length = 0;
-    if (fs.existsSync(filename)) fs.unlinkSync(filename);
+    fs.rmSync(filename, { force: true });
   }
 });
 
