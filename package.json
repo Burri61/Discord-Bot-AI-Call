@@ -1,7 +1,7 @@
 {
   "name": "discord-mod-bot",
   "version": "1.0.0",
-  "description": "Local Discord voice moderation dashboard with whisper.cpp and Vulkan",
+  "description": "Self-hosted Discord voice moderation bot with live English and Spanish speech-to-text, keyword detection, and whisper.cpp on CPU or Vulkan.",
   "main": "index.js",
   "private": true,
   "engines": {
@@ -17,7 +17,7 @@
     "setup:tts": "node scripts/setup-piper.js",
     "test": "node --test"
   },
-  "keywords": ["discord", "whisper", "vulkan", "moderation"],
+  "keywords": ["discord-bot", "discord-voice", "voice-moderation", "speech-to-text", "voice-transcription", "keyword-detection", "self-hosted", "whisper-cpp", "vulkan"],
   "type": "commonjs",
   "dependencies": {
     "@discordjs/voice": "^0.19.2",
