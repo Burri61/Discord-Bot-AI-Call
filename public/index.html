@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Discord Mod Bot — Control Panel</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Title / Control Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+            <path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Zm7 9a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V20H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-2.08A7 7 0 0 0 19 11Z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Discord Mod Bot</h1>
+          <div class="brand-sub" id="bot-identity">Starting…</div>
+        </div>
+      </div>
+
+      <div class="topbar-status">
+        <span class="status-pill" id="bot-status-pill" role="status">
+          <span class="dot"></span>
+          <span id="bot-status-text">Offline</span>
+        </span>
+        <span class="voice-pill hidden" id="active-voice-pill"></span>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-primary" id="btn-toggle-bot">Connect bot</button>
+        <button class="btn btn-ghost" id="btn-restart-bot" title="Reconnect to Discord">Restart</button>
+        <button class="btn btn-danger-outline" id="btn-shutdown-app" title="Stop the bot and exit">Exit</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Left Sidebar -->
+      <aside class="sidebar">
+        <!-- Voice Channel Control -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Voice channel</h2>
+          </div>
+          <div class="form-group">
+            <label for="guild-select">Server</label>
+            <select id="guild-select"></select>
+          </div>
+          <div class="form-group">
+            <label for="channel-select">Voice channel</label>
+            <select id="channel-select"></select>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-success full" id="btn-join-voice">Join and listen</button>
+            <button class="btn btn-danger full hidden" id="btn-leave-voice">Leave channel</button>
+          </div>
+          <p class="hint">Server managers can also use <code>!join</code> and <code>!leave</code> in Discord.</p>
+        </section>
+
+        <details class="panel expandable">
+          <summary>Text to speech</summary>
+          <form id="tts-form">
+            <div class="form-group">
+              <label for="tts-voice-select">Voice</label>
+              <select id="tts-voice-select">
+                <option value="piper-sharvard">Piper Sharvard · male (Spain)</option>
+                <option value="piper-davefx">Piper DaveFX · original voice (Spain)</option>
+                <option value="windows">Windows · system voice (es-ES)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="tts-text">Spanish text (up to 500 characters)</label>
+              <textarea
+                id="tts-text"
+                class="tts-textarea"
+                rows="4"
+                maxlength="500"
+                placeholder="Enter what the bot should say"
+              ></textarea>
+            </div>
+            <div class="metric-row tts-char-row">
+              <span id="tts-status">Join a voice channel to play speech.</span>
+              <span id="tts-char-count">0/500</span>
+            </div>
+            <button class="btn btn-primary full" id="btn-tts-speak" type="submit" disabled>
+              Speak in call
+            </button>
+          </form>
+          <p class="hint">Install Piper voices with <code>npm run setup:tts</code>.</p>
+        </details>
+
+        <section class="panel occupied-voice-panel">
+          <div class="panel-header">
+            <h2>Occupied channels</h2>
+          </div>
+          <div id="occupied-voice-channels" class="occupied-voice-channels">
+            <p class="hint">Waiting for Discord…</p>
+          </div>
+        </section>
+
+        <!-- Live Resource Monitor -->
+        <details class="panel expandable">
+          <summary>System resources</summary>
+          <label class="checkbox-inline game-mode-toggle">
+            <input type="checkbox" id="low-resource-mode" />
+            Game mode
+          </label>
+          <p class="hint">Runs one transcription at a time at lower CPU priority.</p>
+
+          <div class="metric-item">
+            <div class="metric-row">
+              <span>Bot CPU</span>
+              <strong id="m-bot-cpu">0.0%</strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill blurple" id="bar-bot-cpu" style="width: 0%"></div>
+            </div>
+            <div class="metric-sub" id="m-bot-cpu-sub">Node + Whisper</div>
+          </div>
+
+          <div class="metric-item">
+            <div class="metric-row">
+              <span>Bot memory</span>
+              <strong id="m-bot-ram">0 MB</strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill green" id="bar-bot-ram" style="width: 0%"></div>
+            </div>
+            <div class="metric-sub" id="m-bot-ram-sub">Node: 0 MB · Whisper: 0 MB</div>
+          </div>
+
+          <div class="metric-item">
+            <div class="metric-row">
+              <span>Whisper jobs</span>
+              <strong id="m-whisper-queue">0 / 2 active</strong>
+            </div>
+            <div class="metric-sub" id="m-whisper-sub">Queue: 0 · Average: 0 ms</div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="metric-item compact">
+            <div class="metric-row">
+              <span>Total CPU</span>
+              <strong id="m-sys-cpu">0%</strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill amber" id="bar-sys-cpu" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="metric-item compact">
+            <div class="metric-row">
+              <span>Whisper GPU</span>
+              <strong id="m-gpu-usage">--</strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill violet" id="bar-gpu-usage" style="width: 0%"></div>
+            </div>
+            <div class="metric-sub" id="m-gpu-sub">Checking Whisper processes…</div>
+          </div>
+
+          <div class="metric-item compact">
+            <div class="metric-row">
+              <span>Total GPU</span>
+              <strong id="m-gpu-system">--</strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill violet" id="bar-gpu-system" style="width: 0%"></div>
+            </div>
+            <div class="metric-sub" id="m-gpu-system-sub">Includes other applications.</div>
+          </div>
+
+          <div class="metric-item compact">
+            <div class="metric-row">
+              <span>System memory</span>
+              <strong id="m-sys-ram">0 / 0 GB</strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill slate" id="bar-sys-ram" style="width: 0%"></div>
+            </div>
+          </div>
+        </details>
+
+        <!-- Quick Stats -->
+        <section class="panel stats-mini">
+          <div class="mini-stat">
+            <span class="mini-label">Disconnects</span>
+            <strong id="stat-kicks-total">0</strong>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-label">Users</span>
+            <strong id="stat-users-total">0</strong>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-label">Uptime</span>
+            <strong id="stat-uptime">00:00</strong>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Main View -->
+      <main class="main-area">
+        <nav class="tabs" aria-label="Dashboard views">
+          <button class="tab active" data-tab="chat" aria-controls="tab-chat" aria-pressed="true">
+            Live feed <span class="tab-count" id="badge-chat">0</span>
+          </button>
+          <button class="tab" data-tab="history" aria-controls="tab-history" aria-pressed="false">
+            History <span class="tab-count danger" id="badge-kicks">0</span>
+          </button>
+          <button class="tab" data-tab="triggers" aria-controls="tab-triggers" aria-pressed="false">
+            Rules <span class="tab-count" id="badge-triggers">0</span>
+          </button>
+          <button class="tab" data-tab="resources" aria-controls="tab-resources" aria-pressed="false">
+            Resources
+          </button>
+        </nav>
+
+        <!-- TAB 1: LIVE CHAT -->
+        <section class="tab-pane active" id="tab-chat">
+          <div class="toolbar">
+            <div class="filter-pills" id="chat-filters">
+              <button class="pill active" data-filter="all">All</button>
+              <button class="pill" data-filter="voice">Voice</button>
+              <button class="pill" data-filter="text">Text</button>
+              <button class="pill" data-filter="triggered">Matches</button>
+            </div>
+            <div class="toolbar-right">
+              <input type="search" id="chat-search" aria-label="Search feed" placeholder="Search feed" />
+              <label class="checkbox-inline">
+                <input type="checkbox" id="chat-autoscroll" checked />
+                Auto-scroll
+              </label>
+              <button class="btn btn-ghost btn-sm" id="btn-clear-chat">Clear view</button>
+            </div>
+          </div>
+
+          <div class="chat-feed" id="chat-feed">
+            <div class="empty-state">
+              <div class="empty-title">No activity yet</div>
+              <div class="empty-desc">Connect the bot to see messages, then join a voice channel to see transcripts.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: KICK HISTORY -->
+        <section class="tab-pane" id="tab-history">
+          <div class="toolbar">
+            <div class="filter-pills" id="history-view-mode">
+              <button class="pill active" data-view="by-user">By user</button>
+              <button class="pill" data-view="timeline">Timeline</button>
+            </div>
+            <div class="toolbar-right">
+              <input type="search" id="history-search" aria-label="Search users or rules" placeholder="Search users or rules" />
+              <button class="btn btn-danger-outline btn-sm" id="btn-clear-history">Clear history</button>
+            </div>
+          </div>
+
+          <div class="history-container" id="history-container">
+            <div class="empty-state">
+              <div class="empty-title">No disconnects recorded</div>
+              <div class="empty-desc">Voice disconnect attempts appear here with the matching transcript.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: TRIGGERS / WORDS -->
+        <section class="tab-pane" id="tab-triggers">
+          <p class="view-note" id="moderation-mode"></p>
+          <div class="toolbar">
+            <form class="add-trigger-form" id="add-trigger-form">
+              <input type="text" id="new-trigger-word" aria-label="Word, phrase, or pattern" placeholder="Word, phrase, or pattern" required />
+              <label class="checkbox-inline">
+                <input type="checkbox" id="new-trigger-regex" />
+                Regex
+              </label>
+              <button type="submit" class="btn btn-primary btn-sm">Add rule</button>
+            </form>
+            <div class="toolbar-right">
+              <input type="search" id="trigger-search" aria-label="Filter rules" placeholder="Filter rules" />
+            </div>
+          </div>
+
+          <div class="triggers-grid" id="triggers-grid"></div>
+        </section>
+
+        <!-- TAB 4: RESOURCES & LOGS -->
+        <section class="tab-pane" id="tab-resources">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Bot CPU (Node.js)</div>
+              <div class="kpi-value" id="kpi-bot-cpu">0.0%</div>
+              <div class="kpi-sub" id="kpi-cores">0 logical CPUs</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Bot and Whisper memory</div>
+              <div class="kpi-value" id="kpi-bot-ram">0 MB</div>
+              <div class="kpi-sub" id="kpi-bot-ram-detail">RSS: 0 MB · Heap: 0 MB</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Whisper jobs completed</div>
+              <div class="kpi-value" id="kpi-whisper-total">0</div>
+              <div class="kpi-sub" id="kpi-whisper-perf">Average: 0 ms · Dropped: 0</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">System usage</div>
+              <div class="kpi-value" id="kpi-sys-summary">0% CPU</div>
+              <div class="kpi-sub" id="kpi-sys-ram">RAM: 0 / 0 GB</div>
+            </div>
+          </div>
+
+          <div class="panel log-panel">
+            <div class="panel-header">
+              <h2>System log</h2>
+            </div>
+            <div class="log-list" id="log-list"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
