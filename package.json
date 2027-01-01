@@ -15,7 +15,7 @@
     "start": "node index.js",
     "panel": "node index.js --no-autostart",
     "setup:tts": "node scripts/setup-piper.js",
-    "test": "node --test"
+    "test": "node --test \"test/*.test.js\""
   },
   "keywords": [
     "discord-bot",

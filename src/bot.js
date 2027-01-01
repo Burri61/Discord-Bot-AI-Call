@@ -26,7 +26,7 @@ const { WhisperServerPool } = require('./whisper-pool');
 const ROOT_DIR = path.join(__dirname, '..');
 const TMP_DIR = path.join(ROOT_DIR, 'tmp_audio');
 const MAX_TTS_CHARACTERS = 500;
-const VOICE_MODERATION = process.env.VOICE_MODERATION === 'disconnect' ? 'disconnect' : 'observe';
+const { saveSetting } = require('./preferences');
 const TTS_SYNTHESIS_TIMEOUT_MS = 60_000;
 const TTS_PLAYBACK_TIMEOUT_MS = 90_000;
 const TTS_SYNTHESIS_VOLUME_PERCENT = 90;
@@ -47,14 +47,14 @@ const PIPER_VOICES = {
   },
 };
 
-function pickFirstExisting(candidates, fallback) {
+function pickFirstExisting(candidates, fallback, exists = fs.existsSync) {
   for (const candidate of candidates) {
-    if (candidate && fs.existsSync(candidate)) return candidate;
+    if (candidate && exists(candidate)) return candidate;
   }
   return fallback;
 }
 
-function resolveWhisperPaths(platform = process.platform) {
+function resolveWhisperPaths(platform = process.platform, exists = fs.existsSync) {
   const isWin = platform === 'win32';
   const home = os.homedir();
   const runtime = path.join(ROOT_DIR, 'whisper', 'bin');
@@ -120,8 +120,8 @@ function resolveWhisperPaths(platform = process.platform) {
     serverBin,
     cpuServerBin,
     serverBackend,
-    modelEn: override('WHISPER_MODEL_EN') || pickFirstExisting(modelEnCandidates, modelEnCandidates[0]),
-    modelEs: override('WHISPER_MODEL_ES') || pickFirstExisting(modelEsCandidates, modelEsCandidates[0]),
+    modelEn: override('WHISPER_MODEL_EN') || pickFirstExisting(modelEnCandidates, modelEnCandidates[0], exists),
+    modelEs: override('WHISPER_MODEL_ES') || pickFirstExisting(modelEsCandidates, modelEsCandidates[0], exists),
   };
 }
 
@@ -294,6 +294,7 @@ class ModBot extends EventEmitter {
 
     this.client = null;
     this.status = 'offline';
+    this.moderationMode = process.env.VOICE_MODERATION === 'disconnect' ? 'disconnect' : 'observe';
     this.lastError = null;
     this.botTag = null;
     this.botAvatar = null;
@@ -456,6 +457,17 @@ class ModBot extends EventEmitter {
     });
   }
 
+  setModerationMode(mode) {
+    saveSetting('VOICE_MODERATION', mode);
+    this.moderationMode = mode;
+    if (mode === 'observe') {
+      this.rekickEligibleUsers.clear();
+      for (const key of this.reentrySessions.keys()) this.clearReentrySession(key);
+    }
+    this.emitStatus();
+    return this.getStatusSnapshot();
+  }
+
   getStatusSnapshot() {
     return {
       status: this.status,
@@ -464,7 +476,9 @@ class ModBot extends EventEmitter {
       botAvatar: this.botAvatar,
       guilds: this.getGuildsSnapshot(),
       activeVoice: Array.from(this.activeVoice.values()),
-      moderationMode: VOICE_MODERATION,
+      moderationMode: this.moderationMode,
+      hasToken: Boolean(process.env.DISCORD_TOKEN),
+      applicationId: this.client?.user?.id || null,
       whisper: this.getWhisperStats(),
     };
   }
@@ -813,13 +827,13 @@ class ModBot extends EventEmitter {
       ? path.join(PIPER_RUNTIME_DIR, 'Scripts', 'python.exe')
       : path.join(PIPER_RUNTIME_DIR, 'bin', 'python');
     if (!fs.existsSync(pythonExecutable) || !fs.existsSync(modelPath) || !fs.existsSync(modelConfigPath)) {
-      throw new Error('Install the Piper voice with npm run setup:tts and try again.');
+      throw new Error('Select Install Spanish voices under Text to speech and try again.');
     }
 
     return new Promise((resolve, reject) => {
       const worker = spawn(pythonExecutable, [PIPER_WORKER, modelPath, filename], {
         cwd: ROOT_DIR,
-        env: { ...process.env, PYTHONUTF8: '1' },
+        env: { ...process.env, DISCORD_TOKEN: undefined, PYTHONUTF8: '1' },
         windowsHide: true,
         stdio: ['pipe', 'ignore', 'pipe'],
       });
@@ -1461,11 +1475,12 @@ class ModBot extends EventEmitter {
       '-l', job.lang,
     ];
     if (process.env.WHISPER_SERVER_BACKEND === 'cpu') args.push('--no-gpu');
-    const execOpts = { timeout: WHISPER_TIMEOUT_MS, windowsHide: true };
+    const { DISCORD_TOKEN, ...env } = process.env;
+    const execOpts = { timeout: WHISPER_TIMEOUT_MS, windowsHide: true, env };
     if (process.platform !== 'win32' && path.isAbsolute(WHISPER_PATHS.bin)) {
       const binDir = path.dirname(WHISPER_PATHS.bin);
       execOpts.env = {
-        ...process.env,
+        ...env,
         LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH
           ? `${binDir}:${process.env.LD_LIBRARY_PATH}`
           : binDir,
@@ -1488,13 +1503,14 @@ class ModBot extends EventEmitter {
   }
 
   async moderateUser(transcript, lang, match, memberInfo, guild, channel) {
-    if (VOICE_MODERATION !== 'disconnect') return;
+    if (this.moderationMode !== 'disconnect') return;
 
     let status = 'not_in_voice';
     let errorMsg = null;
 
     try {
       const member = await guild.members.fetch(memberInfo.userId);
+      if (this.moderationMode !== 'disconnect') return;
       if (member.voice?.channelId === channel.id) {
         await member.voice.disconnect(`Voice disconnect: rule match (${match.matchedText})`);
         status = 'kicked';

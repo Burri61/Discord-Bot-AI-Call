@@ -16,8 +16,9 @@ const models = [
 function openPanel() {
   console.log('Dashboard: ' + url + '  |  Use Exit to stop the bot.');
   const windows = process.platform === 'win32';
+  const { DISCORD_TOKEN, ...env } = process.env;
   const child = spawn(windows ? 'rundll32.exe' : 'xdg-open',
-    windows ? ['url.dll,FileProtocolHandler', url] : [url], { detached: true, stdio: 'ignore' });
+    windows ? ['url.dll,FileProtocolHandler', url] : [url], { detached: true, stdio: 'ignore', env });
   child.on('error', () => console.log('Open the dashboard link above.'));
   child.unref();
 }
@@ -39,7 +40,9 @@ async function main() {
     const server = require('../src/server').createDashboardServer(new ModBot(), { port: 0 });
     const address = await server.listen();
     try {
-      const state = await (await fetch(address.url + '/api/state')).json();
+      const response = await fetch(address.url + '/api/state');
+      if (!response.ok) throw Error('Dashboard check failed: ' + await response.text());
+      const state = await response.json();
       if (state.triggers.length || state.bot.hasToken || state.bot.moderationMode !== 'observe') {
         throw Error('Expected fresh installation');
       }

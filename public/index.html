@@ -40,6 +40,28 @@
     <div class="workspace">
       <!-- Left Sidebar -->
       <aside class="sidebar">
+        <details class="panel expandable" id="setup" open>
+          <summary>Discord setup</summary>
+          <form id="token-form">
+            <p class="hint">Create a bot in the <a href="https://discord.com/developers/applications" target="_blank" rel="noreferrer">Developer Portal</a>. Enable Message Content Intent and copy its bot token.</p>
+            <div class="form-group">
+              <label for="token">Bot token · saved locally in .env</label>
+              <input id="token" type="password" autocomplete="off" required maxlength="256" placeholder="Paste your bot token" />
+            </div>
+            <button type="submit" class="btn btn-primary full">Save and connect</button>
+          </form>
+          <a id="invite" class="hidden" target="_blank" rel="noreferrer">Add bot to your server ↗</a>
+        </details>
+        <section class="panel">
+          <div class="form-group">
+            <label for="moderation-select">When a voice rule matches</label>
+            <select id="moderation-select">
+              <option value="observe">Flag in live feed</option>
+              <option value="disconnect">Disconnect from voice</option>
+            </select>
+          </div>
+          <p class="hint" id="mode-help"></p>
+        </section>
         <!-- Voice Channel Control -->
         <section class="panel">
           <div class="panel-header">
@@ -62,6 +84,8 @@
 
         <details class="panel expandable">
           <summary>Text to speech</summary>
+          <button type="button" class="btn btn-ghost full btn-sm" id="install-voices">Install Spanish voices</button>
+          <p class="hint">Optional download of Python, Piper and two voices. This can take several minutes.</p>
           <form id="tts-form">
             <div class="form-group">
               <label for="tts-voice-select">Voice</label>
@@ -89,7 +113,6 @@
               Speak in call
             </button>
           </form>
-          <p class="hint">Install Piper voices with <code>npm run setup:tts</code>.</p>
         </details>
 
         <section class="panel occupied-voice-panel">

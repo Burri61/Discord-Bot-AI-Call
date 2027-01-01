@@ -13,7 +13,7 @@ async function main() {
   console.log(`Dashboard available at ${url}`);
   bot.addLog('info', `Dashboard listening at ${url}`);
 
-  if (!noAutostart) {
+  if (!noAutostart && process.env.DISCORD_TOKEN) {
     bot.start().catch((err) => {
       console.error('Could not connect the bot:', err.message);
     });

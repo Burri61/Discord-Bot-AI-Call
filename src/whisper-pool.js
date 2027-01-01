@@ -94,7 +94,9 @@ class WhisperServerPool {
       '--port', String(port),
     ];
     if (this.backend === 'cpu') args.push('--no-gpu');
+    const { DISCORD_TOKEN, ...env } = process.env;
     const child = spawn(this.bin, args, {
+      env,
       cwd: path.dirname(this.bin),
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],

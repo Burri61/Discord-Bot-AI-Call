@@ -53,6 +53,19 @@ function readJsonBody(req) {
 function createDashboardServer(bot, options = {}) {
   const port = options.port ?? DEFAULT_PORT;
   const sseClients = new Set();
+  let installation;
+  function installVoices() {
+    if (!installation) {
+      const { DISCORD_TOKEN, ...env } = process.env;
+      installation = new Promise((resolve, reject) => {
+        require('node:child_process').execFile(process.execPath,
+          [path.resolve(__dirname, '../scripts/setup-piper.js'), '--managed'],
+          { env, windowsHide: true, timeout: 900000 },
+          err => err ? reject(Error('Voice setup failed. Check your connection and free space, then retry.')) : resolve());
+      }).finally(() => { installation = null; });
+    }
+    return installation;
+  }
 
   function broadcast(event, data) {
     if (sseClients.size === 0) return;
@@ -79,6 +92,8 @@ function createDashboardServer(bot, options = {}) {
   metricsTimer.unref();
 
   const server = http.createServer(async (req, res) => {
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
     try {
       const authority = `${HOST}:${server.address().port}`;
       const origin = `http://${authority}`;
@@ -111,6 +126,23 @@ function createDashboardServer(bot, options = {}) {
           logs: bot.logs,
           metrics: collectMetrics(bot.getWhisperStats()),
         });
+      }
+
+      if (req.method === 'POST' && ['/api/setup/token', '/api/bot/moderation', '/api/setup/voices'].includes(pathname)) {
+        if (req.headers.origin !== origin) return sendJson(res, 403, { error: 'Use the local dashboard.' });
+        const body = await readJsonBody(req);
+        if (pathname === '/api/bot/moderation') {
+          return sendJson(res, 200, bot.setModerationMode(body.mode));
+        }
+        if (pathname === '/api/setup/voices') {
+          await installVoices();
+          return sendJson(res, 200, { ok: true });
+        }
+        if (!['offline', 'error'].includes(bot.status)) throw Error('Stop the bot before changing the token.');
+        const token = String(body.token || '').trim();
+        require('./preferences').saveSetting('DISCORD_TOKEN', token);
+        process.env.DISCORD_TOKEN = token;
+        return sendJson(res, 200, await bot.start());
       }
 
       if (req.method === 'POST' && pathname === '/api/bot/start') {

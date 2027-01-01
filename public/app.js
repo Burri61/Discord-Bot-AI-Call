@@ -150,6 +150,15 @@ function renderBotStatus() {
   const identity = el('bot-identity');
   const toggleBtn = el('btn-toggle-bot');
   const voicePill = el('active-voice-pill');
+  el('moderation-select').value = b.moderationMode;
+  el('mode-help').textContent = b.moderationMode === 'disconnect'
+    ? 'Active in all monitored channels. Requires Move Members.'
+    : 'Test a phrase in Rules first. Nobody will be disconnected.';
+  el('token-form').classList.toggle('hidden', ['online', 'connecting'].includes(b.status));
+  el('setup').open = !b.hasToken || b.status === 'error' || (b.status === 'online' && !b.guilds.length);
+  const invite = el('invite');
+  invite.classList.toggle('hidden', !b.applicationId);
+  if (b.applicationId) invite.href = 'https://discord.com/oauth2/authorize?scope=bot&permissions=3148800&client_id=' + encodeURIComponent(b.applicationId);
   el('moderation-mode').textContent = b.moderationMode === 'disconnect'
     ? 'Matches can disconnect members from voice.'
     : 'Observation mode · matches are flagged in the live feed.';
@@ -509,10 +518,10 @@ function renderMetrics() {
     ? 'CPU'
     : 'CLI';
   el('m-bot-cpu-sub').textContent = m.whisper.serverRunning
-    ? `Node.js CPU · ${m.whisper.serverProcessCount} servidores Whisper (${whisperBackend})`
+    ? `Node.js CPU · ${m.whisper.serverProcessCount} Whisper servers (${whisperBackend})`
     : m.whisper.activeCount > 0
     ? `Node.js CPU · ${m.whisper.activeCount} Whisper processes active`
-    : 'Node.js CPU · Whisper inactivo';
+    : 'Node.js CPU · Whisper idle';
 
   el('m-bot-ram').textContent = `${m.totalBotMemMb} MB`;
   el('bar-bot-ram').style.width = `${Math.min(100, Math.max(1, m.botRamSharePercent * 4))}%`;
@@ -525,7 +534,7 @@ function renderMetrics() {
   el('bar-sys-cpu').style.width = `${Math.min(100, m.sysCpuPercent)}%`;
 
   const gpu = m.gpu || { status: 'unavailable' };
-  if (gpu.status === 'available' && Number.isFinite(gpu.utilizationPercent)) {
+  if (gpu.status === 'available') {
     const whisperGpuPercent = gpu.whisperUtilizationPercent;
     el('m-gpu-usage').textContent = Number.isFinite(whisperGpuPercent)
       ? `${whisperGpuPercent}%`
@@ -535,20 +544,22 @@ function renderMetrics() {
       : '0%';
     el('m-gpu-sub').textContent = Number.isFinite(whisperGpuPercent)
       ? m.whisper.serverProcessCount > 0
-        ? 'Busiest Whisper GPU engine · sampled about once per second'
+        ? [gpu.vendor, whisperBackend, 'Whisper activity'].filter(Boolean).join(' · ')
         : 'Whisper is idle.'
-      : 'No GPU activity was attributed to Whisper.';
+      : 'Whisper GPU measurement pending or unavailable.';
 
-    el('m-gpu-system').textContent = `${gpu.systemUtilizationPercent}%`;
-    el('bar-gpu-system').style.width = `${Math.min(100, gpu.systemUtilizationPercent)}%`;
-    el('m-gpu-system-sub').textContent = 'Busiest GPU engine across all applications.';
+    const system = gpu.systemUtilizationPercent;
+    el('m-gpu-system').textContent = Number.isFinite(system) ? `${system}%` : 'N/A';
+    el('bar-gpu-system').style.width = (system || 0) + '%';
+    el('m-gpu-system-sub').textContent = Number.isFinite(system)
+      ? 'GPU activity across all applications.' : 'Driver does not report total GPU use.';
   } else if (gpu.status === 'sampling') {
     el('m-gpu-usage').textContent = '…';
     el('bar-gpu-usage').style.width = '0%';
-    el('m-gpu-sub').textContent = 'Reading Windows performance counters…';
+    el('m-gpu-sub').textContent = 'Reading GPU counters…';
     el('m-gpu-system').textContent = '…';
     el('bar-gpu-system').style.width = '0%';
-    el('m-gpu-system-sub').textContent = 'Reading Windows performance counters…';
+    el('m-gpu-system-sub').textContent = 'Reading GPU counters…';
   } else {
     el('m-gpu-usage').textContent = 'N/A';
     el('bar-gpu-usage').style.width = '0%';
@@ -584,6 +595,43 @@ function renderLogs() {
 }
 
 function setupEvents() {
+  el('token-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const token = el('token').value.trim();
+    el('token').value = '';
+    e.submitter.disabled = true;
+    try {
+      state.bot = await api('/api/setup/token', 'POST', { token });
+      renderBotStatus();
+    } catch (err) { showToast(err.message, 'error'); }
+    finally { e.submitter.disabled = false; }
+  });
+  el('moderation-select').addEventListener('change', async e => {
+    const mode = e.target.value;
+    if (mode === 'disconnect' && !confirm('Disconnect matching speakers in every monitored voice channel? Grant Move Members first.')) {
+      e.target.value = state.bot.moderationMode;
+      return;
+    }
+    e.target.disabled = true;
+    try {
+      state.bot = await api('/api/bot/moderation', 'POST', { mode });
+      renderBotStatus();
+    } catch (err) { e.target.value = state.bot.moderationMode; showToast(err.message, 'error'); }
+    finally { e.target.disabled = false; }
+  });
+  el('install-voices').addEventListener('click', async e => {
+    const button = e.target;
+    button.disabled = true;
+    button.textContent = 'Installing voices…';
+    try {
+      await api('/api/setup/voices', 'POST', {});
+      button.textContent = 'Spanish voices installed';
+    } catch (err) {
+      button.disabled = false;
+      button.textContent = 'Retry voice setup';
+      showToast(err.message, 'error');
+    }
+  });
   // Tabs
   document.querySelectorAll('.tab').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -728,6 +776,11 @@ function setupEvents() {
   });
 
   el('btn-toggle-bot').addEventListener('click', async () => {
+    if (!state.bot.hasToken) {
+      el('setup').open = true;
+      el('token').focus();
+      return;
+    }
     try {
       if (state.bot.status === 'online') {
         state.bot = await api('/api/bot/stop', 'POST');

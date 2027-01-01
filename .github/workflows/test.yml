@@ -27,7 +27,7 @@ jobs:
         run: bash -n launch-linux.sh
 
   portable:
-    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/release/') || contains(github.event.head_commit.message, '[publish v1.1.0]'))
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 55
     strategy:
@@ -95,14 +95,25 @@ jobs:
           compression-level: 0
 
   publish:
-    needs: [test, portable]
+    needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish v1.1.0]')
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
+      - name: Locate successful release build of this exact commit
+        id: validated
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?event=push&head_sha=$GITHUB_SHA&status=success" --jq '.workflow_runs | map(select(.head_branch == "release/v1.1.0-portable")) | first | .id // empty')
+          test -n "$run_id"
+          echo "run=$run_id" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.validated.outputs.run }}
           pattern: portable-*
           merge-multiple: true
       - name: Publish tested archives and SHA-256 checksums

@@ -53,7 +53,7 @@ def copy(src, dest):
 for rel in sp.check_output(['git', 'ls-files', 'src', 'public', 'whisper/piper'], text=True).splitlines():
     copy(root / rel, app / rel)
 for rel in ['index.js', 'package.json', 'package-lock.json', '.env.example', 'scripts/setup-piper.js',
-            'scripts/portable.js', 'scripts/download.js', 'Start.cmd' if WIN else 'Start.sh', 'docs/discord-setup.md']:
+            'scripts/portable.js', 'scripts/download.js', 'Start.cmd' if WIN else 'Start.sh', 'docs/discord-setup.md', 'docs/es.md']:
     copy(root / rel, app / rel)
 if not WIN:
     (app / 'Start.sh').chmod(0o755)

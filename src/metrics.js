@@ -11,6 +11,7 @@ let pollingWhisper = false;
 let cachedWhisperGpuPercent = null;
 let cachedSystemGpuPercent = null;
 let cachedGpuAvailable = process.platform === 'win32' ? null : false;
+let gpuVendor = '';
 let cachedGpuUpdatedAt = null;
 let pollingGpu = false;
 let nextGpuSampleAt = 0;
@@ -42,6 +43,21 @@ function parseGpuEngineMetrics(stdout) {
 }
 
 function sampleGpuUtilization(whisperStats) {
+  if (process.platform === 'linux') {
+    if (pollingGpu || Date.now() < nextGpuSampleAt) return;
+    pollingGpu = true;
+    nextGpuSampleAt = Date.now() + GPU_SAMPLE_INTERVAL_MS;
+    require('./linux-gpu').sample(whisperStats).catch(() => null).then(gpu => {
+      cachedGpuAvailable = !!gpu;
+      gpuVendor = gpu?.vendor || '';
+      cachedSystemGpuPercent = gpu?.system ?? null;
+      cachedWhisperGpuPercent = gpu?.whisper ?? null;
+      cachedGpuUpdatedAt = gpu ? Date.now() : null;
+      pollingGpu = false;
+      if (!gpu) nextGpuSampleAt = Date.now() + GPU_RETRY_INTERVAL_MS;
+    });
+    return;
+  }
   if (process.platform !== 'win32' || pollingGpu || Date.now() < nextGpuSampleAt) return;
 
   pollingGpu = true;
@@ -263,7 +279,8 @@ function collectMetrics(whisperStats = {}) {
       systemUtilizationPercent: cachedSystemGpuPercent,
       utilizationPercent: cachedSystemGpuPercent,
       updatedAt: cachedGpuUpdatedAt,
-      description: 'Busiest GPU engine for Whisper and the whole system.',
+      vendor: gpuVendor,
+      description: process.platform === 'linux' ? 'GPU and Whisper activity where supported by the driver.' : 'Busiest GPU engine for Whisper and the whole system.',
     },
     totalSysMemMb,
     usedSysMemMb,

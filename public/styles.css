@@ -223,7 +223,7 @@ html, body {
   margin-bottom: 4px;
 }
 
-select, input[type="text"], input[type="search"] {
+select, input[type="password"], input[type="text"], input[type="search"] {
   width: 100%;
   background: var(--bg-input);
   color: var(--text-main);
@@ -1099,3 +1099,8 @@ code {
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #303542; border-radius: 999px; }
 ::-webkit-scrollbar-thumb:hover { background: #414859; }
+
+.sidebar a { color: #aab8ff; }
+#token-form .form-group, #tts-form { margin-top: 12px; }
+#invite { display: block; margin-top: 10px; }
+#mode-help { margin-bottom: 0; }

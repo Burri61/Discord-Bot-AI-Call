@@ -29,7 +29,10 @@ function compileRules() {
   for (const item of customRaw) {
     if (typeof item?.word !== 'string' || !item.word.trim()) continue;
     try {
-      const regex = item.isRegex
+      // Preserve exact legacy expressions when importing a local Windows rules file.
+      const legacy = typeof item.windowsPattern === 'string'
+        ? item.windowsPattern.match(/^\/(.*)\/(i?)$/) : null;
+      const regex = legacy ? new RegExp(legacy[1], legacy[2]) : item.isRegex
         ? new RegExp(item.word, 'i')
         : new RegExp('(?<![\\p{L}\\p{N}\\p{M}_])' + escapeRegex(item.word.trim()) + '(?![\\p{L}\\p{N}\\p{M}_])', 'iu');
       custom.push({

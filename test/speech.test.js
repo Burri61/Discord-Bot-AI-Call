@@ -15,6 +15,7 @@ for (const word of ['mandarina', 'cereza', 'lima', 'mango']) addCustomTrigger(wo
 const {
   ModBot,
   WHISPER_PATHS,
+  resolveWhisperPaths,
   analyzeWavSpeech,
   isLikelyHallucination,
   scalePcm16Volume,
@@ -96,8 +97,9 @@ test('queues each valid audio clip for both forced language passes', () => {
 });
 
 test('uses English-specialized Small for English and multilingual Small for Spanish', () => {
-  assert.equal(path.basename(WHISPER_PATHS.modelEn), 'ggml-small.en.bin');
-  assert.equal(path.basename(WHISPER_PATHS.modelEs), 'ggml-small.bin');
+  const fresh = resolveWhisperPaths(process.platform, () => false);
+  assert.equal(path.basename(fresh.modelEn), 'ggml-small.en.bin');
+  assert.equal(path.basename(fresh.modelEs), 'ggml-small.bin');
 });
 
 test('switches Whisper between normal and low-resource scheduling', () => {

@@ -37,3 +37,11 @@ test('finds repeat occurrences and prefers a longer match at the same position',
   removeCustomTrigger(expression.id);
   removeCustomTrigger(literal.id);
 });
+
+test('preserves imported regex behavior without bundling private rules', () => {
+  const local = [{ id: 'legacy', word: 'sample', windowsPattern: '/blue (umbrella|hat)/i' }];
+  fs.writeFileSync(path.join(dataDirectory, 'custom-triggers.json'), JSON.stringify(local));
+  reloadRules();
+  assert.equal(findMatchedTrigger('Blue Hat').matchedText, 'Blue Hat');
+  assert.equal(findMatchedTrigger('sample'), null);
+});

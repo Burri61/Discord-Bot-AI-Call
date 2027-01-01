@@ -1,6 +1,6 @@
 # Whisper models and backends
 
-Use the [Windows](install-windows.md) or [Linux](install-linux.md) setup guide for commands to install the executables and download the starter models. This guide covers how to check your configuration and upgrade the models.
+Use the [Windows](install-windows.md) or [Linux](install-linux.md) portable release to get the executables and download the starter models automatically. This guide covers how to check your configuration and upgrade the models.
 
 ## Download models
 
@@ -97,3 +97,9 @@ Open **Resources → System log** after starting the bot and check these message
 *The Windows dashboard showing Vulkan worker startup with Discord offline. The workers are idle, so the completed job count is zero.*
 
 When a Vulkan server fails to initialize, the bot tries the configured CPU server. If no server starts, it falls back to the CLI. After a successful startup, an individual failed inference can also be retried through the CLI. On Linux, `vulkaninfo --summary` can confirm that your driver detects the GPU. Use the backend log to verify what Whisper selected.
+
+## GPU activity on Linux
+
+AMD uses the driver's GPU busy percentage and DRM client counters. Intel reports per-process activity where i915 or Xe exposes engine or cycle counters. NVIDIA uses nvidia-smi and its optional pmon samples. A driver may report overall usage without process data, or the reverse. Missing readings show N/A. A short transcription can finish between samples.
+
+The startup log confirms the active engine. To force CPU, set `WHISPER_SERVER_BACKEND=cpu` in .env and restart.
