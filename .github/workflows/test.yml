@@ -25,3 +25,89 @@ jobs:
       - run: npm test
       - if: runner.os == 'Linux'
         run: bash -n launch-linux.sh
+
+  portable:
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/release/') || contains(github.event.head_commit.message, '[publish v1.1.0]'))
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: ggml-org/whisper.cpp
+          ref: 96ec4d9823e9d0211944172da35f9f29134af990
+          path: vendor/whisper
+          persist-credentials: false
+      - uses: actions/cache@v4
+        id: gpu
+        with:
+          path: vendor/server
+          key: whisper-static-v1.9.6-${{ matrix.os }}-r1
+      - if: steps.gpu.outputs.cache-hit != 'true' && runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y glslc libvulkan-dev spirv-headers
+          cmake -S vendor/whisper -B build -DGGML_NATIVE=OFF -DGGML_VULKAN=ON -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_SERVER=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 3 --target whisper-server
+          mkdir -p vendor/server
+          cp build/bin/whisper-server vendor/server/
+      - if: steps.gpu.outputs.cache-hit != 'true' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $sdk = "C:\VulkanSDK\1.4.370.0"
+          curl.exe -fsSL --retry 3 https://vulkan.lunarg.com/sdk/download/1.4.370.0/windows/vulkan_sdk.exe -o sdk.exe
+          if ((Get-FileHash sdk.exe).Hash -ne '05b984f7279c82b5e4cee9db326ade1f759230fa07a37f5f1f486f158f3a4102') { throw 'SDK checksum mismatch' }
+          $process = Start-Process .\sdk.exe -ArgumentList "--root $sdk --accept-licenses --default-answer --confirm-command install" -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw 'Vulkan SDK setup failed' }
+          $env:VULKAN_SDK = $sdk
+          $env:PATH = "$sdk\Bin;$env:PATH"
+          git clone --depth 1 --branch vulkan-sdk-1.4.370.0 https://github.com/KhronosGroup/SPIRV-Headers.git vendor/headers
+          if ((git -C vendor/headers rev-parse HEAD) -ne 'fb1379425b16e58dcbdda7be0f8604a7f5cdce78') { throw 'Unexpected SPIR-V revision' }
+          cmake -S vendor/headers -B headers -DCMAKE_INSTALL_PREFIX=C:/spv
+          cmake --install headers
+          $env:CL = '/IC:\spv\include'
+          cmake -S vendor/whisper -B build -A x64 -DCMAKE_PREFIX_PATH=C:/spv -DGGML_NATIVE=OFF -DGGML_VULKAN=ON -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_SERVER=ON
+          cmake --build build --config Release --parallel 3 --target whisper-server
+          if ($LASTEXITCODE) { throw 'Vulkan build failed' }
+          New-Item -ItemType Directory vendor/server
+          Copy-Item build/bin/Release/whisper-server.exe vendor/server/
+      - name: Assemble portable app and smoke-test its bundled runtime
+        shell: bash
+        run: python scripts/package.py vendor/server/whisper-server${{ runner.os == 'Windows' && '.exe' || '' }} vendor/whisper
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portable-${{ runner.os }}
+          path: dist/Discord-Mod-Bot-*-x64.*
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: [test, portable]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish v1.1.0]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: portable-*
+          merge-multiple: true
+      - name: Publish tested archives and SHA-256 checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum Discord-Mod-Bot-Windows-x64.zip Discord-Mod-Bot-Linux-x64.tar.gz > SHA256SUMS.txt
+          gh release create v1.1.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "1.1.0 · Portable voice moderation for Windows and Linux" --notes "Extract the archive for your system and launch Start.cmd or Start.sh. The first run downloads two verified speech models (~932 MiB). Paste your own Discord bot token in the local panel. New installations start in observation mode. [Quick setup](https://github.com/Burri61/Discord-Bot-AI-Call#quick-start)" Discord-Mod-Bot-Windows-x64.zip Discord-Mod-Bot-Linux-x64.tar.gz SHA256SUMS.txt
